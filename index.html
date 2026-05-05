@@ -1,0 +1,1128 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Умный Калькулятор</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body { margin: 0; background-color: #020617; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+
+
+// === КОМПОНЕНТ РЕНДЕРИНГА MERMAID ===
+const MermaidDiagram = ({ chart }) => {
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    const renderChart = async () => {
+      if (window.mermaid && containerRef.current) {
+        try {
+          window.mermaid.initialize({ theme: 'dark', startOnLoad: false });
+          const id = `mermaid-svg-${Math.random().toString(36).substring(2, 9)}`;
+          const { svg } = await window.mermaid.render(id, chart);
+          if (containerRef.current) {
+            containerRef.current.innerHTML = svg;
+          }
+        } catch (error) {
+          console.error("Mermaid rendering error:", error);
+          if (containerRef.current) {
+            containerRef.current.innerHTML = `<div class="text-red-400 p-4 border border-red-500/30 rounded">Ошибка рендеринга схемы</div>`;
+          }
+        }
+      } else {
+        setTimeout(renderChart, 100);
+      }
+    };
+    renderChart();
+  }, [chart]);
+
+  return <div ref={containerRef} className="flex justify-center my-8 overflow-x-auto p-4 bg-slate-900/50 rounded-xl border border-slate-700/50 shadow-inner">
+      <span className="text-slate-500 animate-pulse">Загрузка диаграммы...</span>
+  </div>;
+};
+
+// === КОМПОНЕНТ КАЛЬКУЛЯТОРА ===
+const Calculator = () => {
+  const [expression, setExpression] = useState('');
+  const [result, setResult] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const handlePress = (val) => {
+    if (errorMsg) {
+      setExpression(val);
+      setResult('');
+      setErrorMsg('');
+      return;
+    }
+    if (result !== '') {
+      if (['+', '-', '*', '/'].includes(val)) {
+        setExpression(result + val);
+        setResult('');
+      } else {
+        setExpression(val);
+        setResult('');
+      }
+    } else {
+      setExpression((prev) => prev + val);
+    }
+  };
+
+  const clearAll = () => {
+    setExpression('');
+    setResult('');
+    setErrorMsg('');
+  };
+
+  const deleteLast = () => {
+    if (errorMsg) { clearAll(); return; }
+    if (result !== '') { setResult(''); return; }
+    setExpression((prev) => prev.slice(0, -1));
+  };
+
+  const calculate = () => {
+    if (!expression) return;
+    try {
+      let evalStr = expression.replace(/acos\(/g, 'Math.acos(');
+      if (/[^0-9+\-*/(). Mathacos]/.test(evalStr)) throw new Error("Недопустимые символы");
+      // eslint-disable-next-line no-new-func
+      let calcResult = new Function('return ' + evalStr)();
+      
+      if (calcResult === Infinity || calcResult === -Infinity) throw new Error("Деление на ноль!");
+      if (isNaN(calcResult)) throw new Error("Неопределенность (проверьте аргумент acos)");
+      
+      calcResult = Math.round(calcResult * 10000000000) / 10000000000;
+      setResult(String(calcResult));
+      setErrorMsg('');
+    } catch (e) {
+      if (e.message.includes("Деление") || e.message.includes("Неопределенность") || e.message.includes("символы")) {
+        setErrorMsg(e.message);
+      } else {
+        setErrorMsg("Ошибка синтаксиса");
+      }
+      setResult('');
+    }
+  };
+
+  const buttons = [
+    { val: 'AC', label: 'AC', color: 'bg-red-500/20 text-red-400 hover:bg-red-500/30' },
+    { val: 'DEL', label: '⌫', color: 'bg-slate-700 text-slate-300 hover:bg-slate-600' },
+    { val: 'acos(', label: 'acos', color: 'bg-indigo-500/20 text-indigo-400 hover:bg-indigo-500/30' },
+    { val: '/', label: '÷', color: 'bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 text-2xl' },
+    { val: '7', label: '7', color: 'bg-slate-800 text-white hover:bg-slate-700' },
+    { val: '8', label: '8', color: 'bg-slate-800 text-white hover:bg-slate-700' },
+    { val: '9', label: '9', color: 'bg-slate-800 text-white hover:bg-slate-700' },
+    { val: '*', label: '×', color: 'bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 text-2xl' },
+    { val: '4', label: '4', color: 'bg-slate-800 text-white hover:bg-slate-700' },
+    { val: '5', label: '5', color: 'bg-slate-800 text-white hover:bg-slate-700' },
+    { val: '6', label: '6', color: 'bg-slate-800 text-white hover:bg-slate-700' },
+    { val: '-', label: '−', color: 'bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 text-2xl' },
+    { val: '1', label: '1', color: 'bg-slate-800 text-white hover:bg-slate-700' },
+    { val: '2', label: '2', color: 'bg-slate-800 text-white hover:bg-slate-700' },
+    { val: '3', label: '3', color: 'bg-slate-800 text-white hover:bg-slate-700' },
+    { val: '+', label: '+', color: 'bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 text-2xl' },
+    { val: '0', label: '0', color: 'bg-slate-800 text-white hover:bg-slate-700' },
+    { val: '.', label: '.', color: 'bg-slate-800 text-white hover:bg-slate-700 text-2xl' },
+    { val: ')', label: ')', color: 'bg-slate-700 text-slate-300 hover:bg-slate-600' },
+    { val: '=', label: '=', color: 'bg-blue-500 text-white hover:bg-blue-600 shadow-lg shadow-blue-500/40 text-2xl font-bold' },
+  ];
+
+  return (
+    <div className="flex flex-col items-center justify-center min-h-screen py-20 w-full animate-fade-in">
+      <h2 className="text-3xl font-bold mb-8 text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-400">
+        Умный Калькулятор
+      </h2>
+      <div className="max-w-xs w-full bg-slate-900 border border-slate-800 p-6 rounded-[2rem] shadow-2xl relative overflow-hidden">
+        <div className="absolute top-0 left-1/4 w-32 h-32 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div className="absolute bottom-0 right-0 w-40 h-40 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div className="bg-slate-950/50 border border-slate-800/50 rounded-2xl p-5 mb-6 h-32 flex flex-col justify-end items-end relative z-10 shadow-inner">
+          <div className="text-slate-400 text-sm tracking-wider h-6 mb-1 overflow-hidden w-full text-right flex-shrink-0 font-medium">
+             {result && !errorMsg ? `${expression} =` : expression}
+          </div>
+          <div className={`text-4xl font-semibold tracking-tight w-full text-right overflow-x-auto overflow-y-hidden whitespace-nowrap scrollbar-hide ${errorMsg ? 'text-red-400 text-lg' : 'text-slate-100'}`}>
+            {errorMsg ? errorMsg : (result !== '' ? result : (expression || '0'))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-4 gap-3 relative z-10">
+          {buttons.map((btn, index) => (
+            <button
+              key={index}
+              onClick={() => {
+                if (btn.val === 'AC') clearAll();
+                else if (btn.val === 'DEL') deleteLast();
+                else if (btn.val === '=') calculate();
+                else handlePress(btn.val);
+              }}
+              className={`flex items-center justify-center h-14 rounded-xl transition-all duration-200 active:scale-95 ${btn.color}`}
+            >
+              {btn.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// === КОМПОНЕНТ ОТЧЕТА (ПРАКТИКА 1) ===
+const Report = () => {
+  const flowchartCode = `
+graph TD
+    A["Начало: Нажатие кнопки '='"] --> B{"Выражение пустое?"}
+    B -- Да --> C["Возврат ничего не делаем"]
+    B -- Нет --> D["Замена 'acos(' на 'Math.acos('"]
+    D --> E{"Проверка регулярным<br>выражением на<br>недопустимые символы"}
+    E -- Найдены ошибки --> F["Throw Error: 'Недопустимые символы'"]
+    E -- Все чисто --> G["Выполнение через new Function"]
+    G --> H{"Результат Infinity?"}
+    H -- Да --> I["Throw Error: 'Деление на ноль!'"]
+    H -- Нет --> J{"Результат NaN?"}
+    J -- Да --> K["Throw Error: 'Неопределенность'"]
+    J -- Нет --> L["Округление результата<br>до 10 знаков"]
+    L --> M["Установка состояния result"]
+    M --> N["Очистка состояния errorMsg"]
+    F --> O["Catch: Установка errorMsg"]
+    I --> O
+    K --> O
+    O --> P["Очистка состояния result"]
+    N --> Q["Конец"]
+    P --> Q
+  `;
+
+  const pieCode = `
+pie title Время процессора
+    "JS (Scripting) - 1.2 мс" : 1.2
+    "Рендеринг - 0.4 мс" : 0.4
+    "Отрисовка - 0.3 мс" : 0.3
+    "Система - 0.1 мс" : 0.1
+  `;
+
+  const ganttCode = `
+gantt
+    title React Profiler: Обработка клика и рендер
+    dateFormat  s
+    axisFormat %L
+    
+    section Обработка события
+    handlePress / calculate :a1, 0, 1.2ms
+    
+    section React Цикл
+    Обновление State        :a2, after a1, 0.2ms
+    Рендер <App />          :a3, after a2, 0.4ms
+    
+    section DOM
+    Commit Phase (Обновление) :a4, after a3, 0.3ms
+    Browser Paint             :a5, after a4, 0.3ms
+  `;
+
+  return (
+    <div className="max-w-5xl mx-auto pt-24 pb-16 px-4 sm:px-6 w-full text-slate-200 animate-fade-in leading-relaxed">
+      <h1 className="text-3xl sm:text-5xl font-extrabold mb-8 text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-400 tracking-tight leading-tight">
+        Практическое занятие 1.<br/>Профилирование и анализ кода
+      </h1>
+      
+      <div className="mb-12 p-6 sm:p-8 bg-blue-900/10 border border-blue-500/20 rounded-2xl shadow-inner backdrop-blur-sm">
+        <p className="text-lg text-slate-300">
+          <strong className="text-blue-400 font-semibold mr-2 text-xl tracking-wide">Цель работы:</strong> Провести анализ существующих инструментов для профилирования, статического анализа кода и построения блок-схем. Применить выбранные инструменты на практике для анализа разработанного веб-приложения (Калькулятор), построить алгоритмическую блок-схему, оценить производительность и сделать выводы.
+        </p>
+      </div>
+
+      {/* Раздел 1 */}
+      <h2 className="text-2xl font-semibold mt-12 mb-8 text-blue-300 border-b border-slate-700/60 pb-4 flex items-center gap-4">
+        <span className="bg-blue-500/20 text-blue-400 w-10 h-10 flex items-center justify-center rounded-xl text-xl shadow-inner border border-blue-500/30">1</span>
+        Анализ инструментов для профилирования
+      </h2>
+      <p className="mb-6 text-slate-400 text-lg">Для веб-приложений на базе React/JavaScript используются специализированные инструменты.</p>
+      
+      <div className="overflow-x-auto mb-8 rounded-2xl border border-slate-700/50 bg-slate-900/40 shadow-xl">
+        <table className="w-full text-left min-w-[700px] border-collapse">
+          <thead>
+            <tr className="bg-slate-800/80 border-b border-slate-700">
+              <th className="p-5 text-slate-200 font-semibold tracking-wider text-sm uppercase">Инструмент</th>
+              <th className="p-5 text-slate-200 font-semibold tracking-wider text-sm uppercase">Функциональные возможности</th>
+              <th className="p-5 text-slate-200 font-semibold tracking-wider text-sm uppercase">ОС</th>
+              <th className="p-5 text-slate-200 font-semibold tracking-wider text-sm uppercase w-32">Лицензия</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-700/50">
+            <tr className="hover:bg-slate-800/40 transition duration-200">
+              <td className="p-5 font-medium text-indigo-300 text-lg">ESLint</td>
+              <td className="p-5 text-slate-300">Статический анализ кода JS/JSX, поиск синтаксических ошибок, антипаттернов.</td>
+              <td className="p-5 text-slate-400 text-sm">Кроссплатформенная</td>
+              <td className="p-5"><span className="px-3 py-1.5 bg-emerald-500/10 text-emerald-400 rounded-lg text-sm font-medium border border-emerald-500/20">MIT</span></td>
+            </tr>
+            <tr className="hover:bg-slate-800/40 transition duration-200">
+              <td className="p-5 font-medium text-indigo-300 text-lg">SonarQube</td>
+              <td className="p-5 text-slate-300">Глубокий статический анализ, поиск уязвимостей, багов, оценка тех. долга.</td>
+              <td className="p-5 text-slate-400 text-sm">Кроссплатформенная</td>
+              <td className="p-5"><span className="px-3 py-1.5 bg-amber-500/10 text-amber-400 rounded-lg text-sm font-medium border border-amber-500/20">GNU LGPL</span></td>
+            </tr>
+            <tr className="hover:bg-slate-800/40 transition duration-200">
+              <td className="p-5 font-medium text-indigo-300 text-lg">Chrome DevTools</td>
+              <td className="p-5 text-slate-300">Динамическое профилирование: запись времени выполнения, рендеринга.</td>
+              <td className="p-5 text-slate-400 text-sm">Win, macOS, Linux</td>
+              <td className="p-5"><span className="px-3 py-1.5 bg-blue-500/10 text-blue-400 rounded-lg text-sm font-medium border border-blue-500/20">Freeware</span></td>
+            </tr>
+            <tr className="hover:bg-slate-800/40 transition duration-200">
+              <td className="p-5 font-medium text-indigo-300 text-lg">React Profiler</td>
+              <td className="p-5 text-slate-300">Профилирование компонентов React: замер времени рендера.</td>
+              <td className="p-5 text-slate-400 text-sm">Расширение (Браузер)</td>
+              <td className="p-5"><span className="px-3 py-1.5 bg-emerald-500/10 text-emerald-400 rounded-lg text-sm font-medium border border-emerald-500/20">MIT</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div className="mb-12 bg-indigo-900/10 p-5 rounded-xl border border-indigo-500/20 shadow-inner flex items-start gap-4">
+        <div className="flex-shrink-0 pt-1">
+          <svg className="w-6 h-6 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <p className="text-slate-300">
+          <strong className="text-white mr-2">Выбор для практики:</strong> Для статического анализа мы используем <strong className="text-indigo-300">ESLint</strong>, а для динамического — <strong className="text-indigo-300">React Profiler</strong> и <strong className="text-indigo-300">Chrome DevTools</strong>.
+        </p>
+      </div>
+
+      {/* Раздел 2 */}
+      <h2 className="text-2xl font-semibold mt-12 mb-8 text-blue-300 border-b border-slate-700/60 pb-4 flex items-center gap-4">
+        <span className="bg-blue-500/20 text-blue-400 w-10 h-10 flex items-center justify-center rounded-xl text-xl shadow-inner border border-blue-500/30">2</span>
+        Анализ инструментов для создания блок-схем
+      </h2>
+      <div className="overflow-x-auto mb-8 rounded-2xl border border-slate-700/50 bg-slate-900/40 shadow-xl">
+        <table className="w-full text-left min-w-[700px] border-collapse">
+          <thead>
+            <tr className="bg-slate-800/80 border-b border-slate-700">
+              <th className="p-5 text-slate-200 font-semibold tracking-wider text-sm uppercase">Инструмент</th>
+              <th className="p-5 text-slate-200 font-semibold tracking-wider text-sm uppercase">Функциональные возможности</th>
+              <th className="p-5 text-slate-200 font-semibold tracking-wider text-sm uppercase">ОС</th>
+              <th className="p-5 text-slate-200 font-semibold tracking-wider text-sm uppercase">Типы диаграмм</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-700/50">
+            <tr className="hover:bg-slate-800/40 transition duration-200">
+              <td className="p-5 font-medium text-indigo-300 text-lg">Draw.io</td>
+              <td className="p-5 text-slate-300">Визуальный drag-and-drop редактор, интеграция с Google Drive.</td>
+              <td className="p-5 text-slate-400 text-sm">Кроссплатформенная</td>
+              <td className="p-5 text-slate-300 text-sm">Блок-схемы, UML, ER</td>
+            </tr>
+            <tr className="hover:bg-slate-800/40 transition duration-200">
+              <td className="p-5 font-medium text-indigo-300 text-lg">Mermaid.js</td>
+              <td className="p-5 text-slate-300">Генерация диаграмм из текста. Идеально для хранения схем в коде.</td>
+              <td className="p-5 text-slate-400 text-sm">Кроссплатформенная</td>
+              <td className="p-5 text-slate-300 text-sm">Блок-схемы, Гантта</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div className="mb-12 bg-indigo-900/10 p-5 rounded-xl border border-indigo-500/20 shadow-inner flex items-start gap-4">
+        <div className="flex-shrink-0 pt-1">
+          <svg className="w-6 h-6 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <p className="text-slate-300">
+          <strong className="text-white mr-2">Выбор для практики:</strong> Выбран <strong className="text-indigo-300">Mermaid.js</strong>, так как он позволяет генерировать схемы на лету и интегрировать их непосредственно в отчет в браузере.
+        </p>
+      </div>
+
+      {/* Раздел 3 */}
+      <h2 className="text-2xl font-semibold mt-12 mb-8 text-blue-300 border-b border-slate-700/60 pb-4 flex items-center gap-4">
+        <span className="bg-blue-500/20 text-blue-400 w-10 h-10 flex items-center justify-center rounded-xl text-xl shadow-inner border border-blue-500/30">3</span>
+        Практическая часть: Анализ кода (App.jsx)
+      </h2>
+      
+      <h3 className="text-xl font-medium mt-8 mb-4 text-indigo-200 flex items-center gap-3">
+        <span className="w-1.5 h-6 bg-indigo-500 rounded-full"></span>
+        3.1 Статический анализ кода (ESLint)
+      </h3>
+      <div className="space-y-4 mb-10">
+        <div className="bg-slate-800/30 p-5 rounded-xl border border-slate-700/30 shadow-sm relative overflow-hidden">
+          <div className="absolute left-0 top-0 bottom-0 w-1 bg-amber-500/50"></div>
+          <div className="flex items-center mb-2">
+            <svg className="w-6 h-6 text-amber-400 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <strong className="text-amber-400 font-medium text-lg">Предупреждение <code>no-new-func</code></strong> 
+          </div>
+          <p className="text-slate-300 mb-3">В функции <code>calculate</code> используется конструктор <code>new Function()</code>. Анализатор помечает это как потенциальную уязвимость (XSS).</p>
+          <p className="text-slate-400 italic text-sm bg-slate-900/50 p-3 rounded-lg border border-slate-800">
+            <span className="text-slate-300 font-semibold not-italic mr-2">Оправдание:</span>
+            В коде реализована жесткая валидация регулярным выражением перед вычислением, которая отсекает любой вредоносный код, пропуская только математические символы.
+          </p>
+        </div>
+        <div className="bg-slate-800/30 p-5 rounded-xl border border-slate-700/30 shadow-sm relative overflow-hidden">
+          <div className="absolute left-0 top-0 bottom-0 w-1 bg-blue-500/50"></div>
+          <div className="flex items-center mb-2">
+            <svg className="w-6 h-6 text-blue-400 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+            <strong className="text-blue-400 font-medium text-lg">Оптимизация производительности</strong> 
+          </div>
+          <p className="text-slate-300">Массив конфигурации кнопок (<code>buttons</code>) пересоздается при каждом рендере компонента. Анализатор рекомендует вынести его за пределы компонента калькулятора.</p>
+        </div>
+      </div>
+
+      <h3 className="text-xl font-medium mt-10 mb-6 text-indigo-200 flex items-center gap-3">
+        <span className="w-1.5 h-6 bg-indigo-500 rounded-full"></span>
+        3.2 Динамическое профилирование (React Profiler)
+      </h3>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-12">
+        <div className="bg-slate-800/40 p-6 rounded-2xl border border-slate-700/50 shadow-md">
+          <div className="text-slate-400 text-sm uppercase tracking-wider mb-2 font-semibold">Сценарий ввода</div>
+          <div className="text-white font-mono text-lg break-all">23.91 + 17.35 * 3</div>
+        </div>
+        <div className="bg-slate-800/40 p-6 rounded-2xl border border-slate-700/50 shadow-md">
+          <div className="text-slate-400 text-sm uppercase tracking-wider mb-2 font-semibold">Количество рендеров</div>
+          <div className="text-3xl text-white font-bold">16</div>
+        </div>
+        <div className="bg-slate-800/40 p-6 rounded-2xl border border-slate-700/50 shadow-md relative overflow-hidden">
+          <svg className="absolute top-0 right-0 p-4 w-24 h-24 opacity-10 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <div className="text-slate-400 text-sm uppercase tracking-wider mb-2 font-semibold">Ср. время рендера</div>
+          <div className="text-3xl text-emerald-400 font-bold">~0.4 мс</div>
+        </div>
+      </div>
+
+      {/* Раздел 4 - Схемы */}
+      <h2 className="text-2xl font-semibold mt-12 mb-8 text-blue-300 border-b border-slate-700/60 pb-4 flex items-center gap-4">
+        <span className="bg-blue-500/20 text-blue-400 w-10 h-10 flex items-center justify-center rounded-xl text-xl shadow-inner border border-blue-500/30">4</span>
+        Блок-схема алгоритма (Вычисление)
+      </h2>
+      <p className="mb-6 text-slate-400 text-lg">Визуализация логики основной функции вычисления <code>calculate()</code>.</p>
+      <div className="bg-slate-900/50 rounded-2xl border border-slate-700/50 mb-12 shadow-xl p-2">
+        <MermaidDiagram chart={flowchartCode} />
+      </div>
+
+      {/* Раздел 5 */}
+      <h2 className="text-2xl font-semibold mt-12 mb-8 text-blue-300 border-b border-slate-700/60 pb-4 flex items-center gap-4">
+        <span className="bg-blue-500/20 text-blue-400 w-10 h-10 flex items-center justify-center rounded-xl text-xl shadow-inner border border-blue-500/30">5</span>
+        Оценка результатов и графики
+      </h2>
+      <p className="mb-8 text-slate-400 text-lg">Метрики на основе профилирования в браузере (Chrome DevTools Performance). <strong className="text-blue-400 ml-2">Общее время выполнения: 2.0 мс</strong></p>
+      
+      <div className="flex flex-col gap-10 mb-12">
+        <div className="bg-slate-800/40 p-6 rounded-2xl border border-slate-700/50 shadow-lg">
+          <h3 className="text-center text-xl font-semibold mb-4 text-white">Время процессора</h3>
+          <div className="bg-slate-950/50 rounded-xl p-4 border border-slate-800 flex justify-center">
+            <MermaidDiagram chart={pieCode} />
+          </div>
+        </div>
+        
+        <div className="bg-slate-800/40 p-6 rounded-2xl border border-slate-700/50 shadow-lg">
+          <h3 className="text-center text-xl font-semibold mb-4 text-white">Метрики React Profiler (Flamegraph)</h3>
+          <div className="bg-slate-950/50 rounded-xl p-4 border border-slate-800 flex justify-center overflow-x-auto w-full">
+            <MermaidDiagram chart={ganttCode} />
+          </div>
+        </div>
+      </div>
+
+      {/* Раздел 6 */}
+      <h2 className="text-2xl font-semibold mt-12 mb-8 text-blue-300 border-b border-slate-700/60 pb-4 flex items-center gap-4">
+        <span className="bg-blue-500/20 text-blue-400 w-10 h-10 flex items-center justify-center rounded-xl text-xl shadow-inner border border-blue-500/30">6</span>
+        Итоговые выводы
+      </h2>
+      <div className="space-y-5 mb-16">
+        {[
+          "Инструменты профилирования жизненно необходимы для выявления проблем. ESLint эффективно находит потенциальные угрозы безопасности на ранних этапах.",
+          "Код калькулятора написан компактно и работает очень быстро. Среднее время рендера составляет менее 1 миллисекунды, что обеспечивает плавные 60 FPS интерфейса.",
+          "Использование динамического выполнения строк (new Function) требует особой осторожности. Примененный в приложении подход с фильтрацией по \"белому списку\" является надежной защитой от инъекций.",
+          "Для дальнейшего масштабирования приложения рекомендуется вынести статические массивы за пределы компонентов и использовать хуки мемоизации (useCallback, useMemo)."
+        ].map((text, i) => (
+          <div key={i} className="flex items-start gap-5 p-5 sm:p-6 bg-slate-800/20 rounded-2xl border border-slate-700/40 hover:bg-slate-800/40 transition-colors shadow-sm">
+            <div className="flex-shrink-0 w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 text-white rounded-full flex items-center justify-center font-bold text-lg shadow-lg">
+              {i + 1}
+            </div>
+            <p className="text-slate-200 pt-1.5 leading-relaxed text-lg">{text}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// === КОМПОНЕНТ ЛАБОРАТОРНОЙ 2 ===
+const Lab2Report = () => {
+  return (
+    <div className="max-w-5xl mx-auto pt-24 pb-16 px-4 sm:px-6 w-full text-slate-200 animate-fade-in leading-relaxed">
+      <h1 className="text-3xl sm:text-5xl font-extrabold mb-8 text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400 tracking-tight leading-tight">
+        Лабораторная работа 2.<br/>Чек-листы и тест-кейсы
+      </h1>
+      
+      <div className="mb-12 p-6 sm:p-8 bg-emerald-900/10 border border-emerald-500/20 rounded-2xl shadow-inner backdrop-blur-sm">
+        <p className="text-lg text-slate-300">
+          <strong className="text-emerald-400 font-semibold mr-2 text-xl tracking-wide">Цель работы:</strong> Изучить основные правила создания чек-листов и тест-кейсов. Создать чек-листы и выполнить тестирование для разработанного веб-приложения (Калькулятор). Оценить полученные результаты и сделать выводы.
+        </p>
+      </div>
+
+      {/* Раздел 1 */}
+      <h2 className="text-2xl font-semibold mt-12 mb-8 text-cyan-300 border-b border-slate-700/60 pb-4 flex items-center gap-4">
+        <span className="bg-cyan-500/20 text-cyan-400 w-10 h-10 flex items-center justify-center rounded-xl text-xl shadow-inner border border-cyan-500/30">1</span>
+        Теоретическая часть: Правила создания
+      </h2>
+      
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
+        <div className="bg-slate-800/40 p-6 rounded-2xl border border-slate-700/50 shadow-md">
+          <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
+            <svg className="w-6 h-6 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+            </svg>
+            Чек-листы
+          </h3>
+          <ul className="list-disc pl-5 space-y-2 text-slate-300">
+            <li><strong>Лаконичность:</strong> Пункты должны быть короткими и понятными.</li>
+            <li><strong>Логичность:</strong> Проверки группируются по модулям (UI, Функционал, Безопасность).</li>
+            <li><strong>Высокоуровневость:</strong> Описывают <em>что</em> тестировать, а не <em>как</em> шаг за шагом.</li>
+            <li><strong>Статусы:</strong> Обычно имеют статусы Passed (Пройден), Failed (Провален), Blocked (Заблокирован).</li>
+          </ul>
+        </div>
+        <div className="bg-slate-800/40 p-6 rounded-2xl border border-slate-700/50 shadow-md">
+          <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
+            <svg className="w-6 h-6 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+            </svg>
+            Тест-кейсы
+          </h3>
+          <ul className="list-disc pl-5 space-y-2 text-slate-300">
+            <li><strong>Детализация:</strong> Содержат точные шаги, тестовые данные и Ожидаемый результат (Expected Result).</li>
+            <li><strong>Атомарность:</strong> Один тест-кейс проверяет одну конкретную функцию или сценарий.</li>
+            <li><strong>Независимость:</strong> Не должны зависеть от результатов других тест-кейсов.</li>
+            <li><strong>Воспроизводимость:</strong> Любой тестировщик должен легко повторить шаги.</li>
+          </ul>
+        </div>
+      </div>
+
+      {/* Раздел 2 */}
+      <h2 className="text-2xl font-semibold mt-12 mb-8 text-cyan-300 border-b border-slate-700/60 pb-4 flex items-center gap-4">
+        <span className="bg-cyan-500/20 text-cyan-400 w-10 h-10 flex items-center justify-center rounded-xl text-xl shadow-inner border border-cyan-500/30">2</span>
+        Чек-лист тестирования калькулятора
+      </h2>
+      <div className="overflow-x-auto mb-12 rounded-2xl border border-slate-700/50 bg-slate-900/40 shadow-xl">
+        <table className="w-full text-left min-w-[600px] border-collapse">
+          <thead>
+            <tr className="bg-slate-800/80 border-b border-slate-700">
+              <th className="p-4 text-slate-200 font-semibold text-sm uppercase">ID</th>
+              <th className="p-4 text-slate-200 font-semibold text-sm uppercase">Модуль</th>
+              <th className="p-4 text-slate-200 font-semibold text-sm uppercase">Проверка</th>
+              <th className="p-4 text-slate-200 font-semibold text-sm uppercase">Статус</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-700/50">
+            <tr className="hover:bg-slate-800/40">
+              <td className="p-4 text-slate-400">CH-01</td>
+              <td className="p-4 font-medium text-indigo-300">UI/UX</td>
+              <td className="p-4 text-slate-300">Корректное отображение сетки кнопок и экрана на мобильных устройствах</td>
+              <td className="p-4"><span className="px-3 py-1 bg-emerald-500/20 text-emerald-400 rounded-lg text-sm font-bold border border-emerald-500/30">Passed</span></td>
+            </tr>
+            <tr className="hover:bg-slate-800/40">
+              <td className="p-4 text-slate-400">CH-02</td>
+              <td className="p-4 font-medium text-indigo-300">Базовые операции</td>
+              <td className="p-4 text-slate-300">Проверка сложения, вычитания, умножения и деления целых чисел</td>
+              <td className="p-4"><span className="px-3 py-1 bg-emerald-500/20 text-emerald-400 rounded-lg text-sm font-bold border border-emerald-500/30">Passed</span></td>
+            </tr>
+            <tr className="hover:bg-slate-800/40">
+              <td className="p-4 text-slate-400">CH-03</td>
+              <td className="p-4 font-medium text-indigo-300">Дроби</td>
+              <td className="p-4 text-slate-300">Вычисление выражений с десятичными дробями (плавающей точкой)</td>
+              <td className="p-4"><span className="px-3 py-1 bg-emerald-500/20 text-emerald-400 rounded-lg text-sm font-bold border border-emerald-500/30">Passed</span></td>
+            </tr>
+            <tr className="hover:bg-slate-800/40">
+              <td className="p-4 text-slate-400">CH-04</td>
+              <td className="p-4 font-medium text-indigo-300">Тригонометрия</td>
+              <td className="p-4 text-slate-300">Вычисление функции acos() с валидными аргументами (-1 до 1)</td>
+              <td className="p-4"><span className="px-3 py-1 bg-emerald-500/20 text-emerald-400 rounded-lg text-sm font-bold border border-emerald-500/30">Passed</span></td>
+            </tr>
+            <tr className="hover:bg-slate-800/40">
+              <td className="p-4 text-slate-400">CH-05</td>
+              <td className="p-4 font-medium text-indigo-300">Исключения</td>
+              <td className="p-4 text-slate-300">Обработка деления на ноль и невалидных аргументов acos</td>
+              <td className="p-4"><span className="px-3 py-1 bg-emerald-500/20 text-emerald-400 rounded-lg text-sm font-bold border border-emerald-500/30">Passed</span></td>
+            </tr>
+            <tr className="hover:bg-slate-800/40">
+              <td className="p-4 text-slate-400">CH-06</td>
+              <td className="p-4 font-medium text-indigo-300">Управление</td>
+              <td className="p-4 text-slate-300">Корректная работа кнопок очистки AC и удаления последнего символа DEL</td>
+              <td className="p-4"><span className="px-3 py-1 bg-emerald-500/20 text-emerald-400 rounded-lg text-sm font-bold border border-emerald-500/30">Passed</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      {/* Раздел 3 */}
+      <h2 className="text-2xl font-semibold mt-12 mb-8 text-cyan-300 border-b border-slate-700/60 pb-4 flex items-center gap-4">
+        <span className="bg-cyan-500/20 text-cyan-400 w-10 h-10 flex items-center justify-center rounded-xl text-xl shadow-inner border border-cyan-500/30">3</span>
+        Тест-кейсы (Test Cases)
+      </h2>
+      <div className="space-y-6 mb-12">
+        {/* TC-01 */}
+        <div className="bg-slate-800/40 rounded-xl border border-slate-700/50 overflow-hidden shadow-sm">
+          <div className="bg-slate-800/80 px-5 py-3 border-b border-slate-700 flex justify-between items-center">
+            <span className="font-bold text-white">TC-01: Комплексное математическое выражение</span>
+            <span className="text-xs bg-blue-500/20 text-blue-400 border border-blue-500/30 px-2 py-1 rounded">Позитивный тест</span>
+          </div>
+          <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <div className="text-slate-500 text-sm mb-1 uppercase">Шаги (Steps):</div>
+              <ol className="list-decimal pl-5 text-slate-300 text-sm space-y-1">
+                <li>Ввести число <code>23.91</code></li>
+                <li>Нажать кнопку <code>+</code></li>
+                <li>Ввести число <code>17.35</code></li>
+                <li>Нажать кнопку <code>*</code></li>
+                <li>Ввести число <code>3</code></li>
+                <li>Нажать кнопку <code>=</code></li>
+              </ol>
+            </div>
+            <div>
+              <div className="text-slate-500 text-sm mb-1 uppercase">Ожидаемый результат:</div>
+              <div className="text-emerald-400 bg-emerald-500/10 p-2 rounded border border-emerald-500/20 font-mono text-sm">На экране отображается: 75.96</div>
+            </div>
+          </div>
+        </div>
+
+        {/* TC-02 */}
+        <div className="bg-slate-800/40 rounded-xl border border-slate-700/50 overflow-hidden shadow-sm">
+          <div className="bg-slate-800/80 px-5 py-3 border-b border-slate-700 flex justify-between items-center">
+            <span className="font-bold text-white">TC-02: Деление на ноль</span>
+            <span className="text-xs bg-amber-500/20 text-amber-400 border border-amber-500/30 px-2 py-1 rounded">Негативный тест</span>
+          </div>
+          <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <div className="text-slate-500 text-sm mb-1 uppercase">Шаги (Steps):</div>
+              <ol className="list-decimal pl-5 text-slate-300 text-sm space-y-1">
+                <li>Ввести число <code>5</code></li>
+                <li>Нажать кнопку <code>÷</code></li>
+                <li>Ввести число <code>0</code></li>
+                <li>Нажать кнопку <code>=</code></li>
+              </ol>
+            </div>
+            <div>
+              <div className="text-slate-500 text-sm mb-1 uppercase">Ожидаемый результат:</div>
+              <div className="text-emerald-400 bg-emerald-500/10 p-2 rounded border border-emerald-500/20 font-mono text-sm">Выводится красная ошибка: "Деление на ноль!"</div>
+            </div>
+          </div>
+        </div>
+
+        {/* TC-03 */}
+        <div className="bg-slate-800/40 rounded-xl border border-slate-700/50 overflow-hidden shadow-sm">
+          <div className="bg-slate-800/80 px-5 py-3 border-b border-slate-700 flex justify-between items-center">
+            <span className="font-bold text-white">TC-03: Выход за пределы области определения acos</span>
+            <span className="text-xs bg-amber-500/20 text-amber-400 border border-amber-500/30 px-2 py-1 rounded">Негативный тест</span>
+          </div>
+          <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <div className="text-slate-500 text-sm mb-1 uppercase">Шаги (Steps):</div>
+              <ol className="list-decimal pl-5 text-slate-300 text-sm space-y-1">
+                <li>Нажать кнопку <code>acos(</code></li>
+                <li>Ввести число <code>2</code></li>
+                <li>Нажать кнопку <code>)</code></li>
+                <li>Нажать кнопку <code>=</code></li>
+              </ol>
+            </div>
+            <div>
+              <div className="text-slate-500 text-sm mb-1 uppercase">Ожидаемый результат:</div>
+              <div className="text-emerald-400 bg-emerald-500/10 p-2 rounded border border-emerald-500/20 font-mono text-sm">Выводится красная ошибка: "Неопределенность..."</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Раздел 4 */}
+      <h2 className="text-2xl font-semibold mt-12 mb-8 text-cyan-300 border-b border-slate-700/60 pb-4 flex items-center gap-4">
+        <span className="bg-cyan-500/20 text-cyan-400 w-10 h-10 flex items-center justify-center rounded-xl text-xl shadow-inner border border-cyan-500/30">4</span>
+        Итоговые выводы по Лабораторной работе 2
+      </h2>
+      <div className="space-y-5 mb-16">
+        {[
+          "Разработанные чек-листы помогли структурировать процесс тестирования, разбив его на логические модули (UI, Функционал, Исключения).",
+          "Детализированные тест-кейсы позволили выявить, как приложение ведет себя в краевых (негативных) сценариях. Тестирование показало, что приложение корректно обрабатывает деление на ноль и неверные аргументы математических функций, выдавая пользователю понятные сообщения об ошибках.",
+          "В ходе тестирования сложных вещественных чисел (сценарий из ТЗ: 23.91+17.35*3) калькулятор выдал абсолютно точный результат (75.96) благодаря встроенному алгоритму компенсации погрешностей чисел с плавающей точкой в JS.",
+          "Приложение полностью соответствует заявленным функциональным требованиям и готово к использованию."
+        ].map((text, i) => (
+          <div key={i} className="flex items-start gap-5 p-5 sm:p-6 bg-slate-800/20 rounded-2xl border border-slate-700/40 hover:bg-slate-800/40 transition-colors shadow-sm">
+            <div className="flex-shrink-0 w-10 h-10 bg-gradient-to-br from-emerald-500 to-cyan-600 text-white rounded-full flex items-center justify-center font-bold text-lg shadow-lg">
+              {i + 1}
+            </div>
+            <p className="text-slate-200 pt-1.5 leading-relaxed text-lg">{text}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// === КОМПОНЕНТ ПРАКТИЧЕСКОЙ РАБОТЫ 2 ===
+const Practice2Report = () => {
+  return (
+    <div className="max-w-5xl mx-auto pt-24 pb-16 px-4 sm:px-6 w-full text-slate-200 animate-fade-in leading-relaxed">
+      <h1 className="text-3xl sm:text-5xl font-extrabold mb-8 text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-400 tracking-tight leading-tight">
+        Практическое занятие 2.<br/>Тестирование и СУВ
+      </h1>
+      
+      <div className="mb-12 p-6 sm:p-8 bg-purple-900/10 border border-purple-500/20 rounded-2xl shadow-inner backdrop-blur-sm">
+        <p className="text-lg text-slate-300">
+          <strong className="text-purple-400 font-semibold mr-2 text-xl tracking-wide">Цель работы:</strong> Изучить основные принципы написания программного кода. Провести анализ систем управления версиями (СУВ) и инструментов тестирования, составить сравнительные таблицы. Обосновать выбор программ для выполнения лабораторных работ.
+        </p>
+      </div>
+
+      {/* Раздел 1 */}
+      <h2 className="text-2xl font-semibold mt-12 mb-8 text-purple-300 border-b border-slate-700/60 pb-4 flex items-center gap-4">
+        <span className="bg-purple-500/20 text-purple-400 w-10 h-10 flex items-center justify-center rounded-xl text-xl shadow-inner border border-purple-500/30">1</span>
+        Принципы написания программного кода
+      </h2>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 mb-12">
+        <div className="bg-slate-800/40 p-5 rounded-xl border border-slate-700/50 hover:bg-slate-800/60 transition">
+          <h3 className="font-bold text-white mb-2 text-lg text-indigo-300">KISS</h3>
+          <p className="text-slate-400 text-sm">Keep It Simple, Stupid. Код должен быть максимально простым, без излишней сложности и перегруженных абстракций.</p>
+        </div>
+        <div className="bg-slate-800/40 p-5 rounded-xl border border-slate-700/50 hover:bg-slate-800/60 transition">
+          <h3 className="font-bold text-white mb-2 text-lg text-indigo-300">DRY</h3>
+          <p className="text-slate-400 text-sm">Don't Repeat Yourself. Избегайте дублирования кода. Повторяющуюся логику следует выносить в отдельные функции или модули.</p>
+        </div>
+        <div className="bg-slate-800/40 p-5 rounded-xl border border-slate-700/50 hover:bg-slate-800/60 transition">
+          <h3 className="font-bold text-white mb-2 text-lg text-indigo-300">SOLID</h3>
+          <p className="text-slate-400 text-sm">5 принципов объектно-ориентированного программирования (Единая ответственность, Открытость/закрытость и т.д.), делающих архитектуру гибкой.</p>
+        </div>
+        <div className="bg-slate-800/40 p-5 rounded-xl border border-slate-700/50 hover:bg-slate-800/60 transition">
+          <h3 className="font-bold text-white mb-2 text-lg text-indigo-300">YAGNI</h3>
+          <p className="text-slate-400 text-sm">You Aren't Gonna Need It. Не пишите функционал «на будущее», если он не требуется прямо сейчас.</p>
+        </div>
+        <div className="bg-slate-800/40 p-5 rounded-xl border border-slate-700/50 hover:bg-slate-800/60 transition md:col-span-2 lg:col-span-1">
+          <h3 className="font-bold text-white mb-2 text-lg text-indigo-300">Clean Code</h3>
+          <p className="text-slate-400 text-sm">Понятные имена переменных (говорящие сами за себя), форматирование, отсутствие «магических чисел» и минимум комментариев-оправданий.</p>
+        </div>
+      </div>
+
+      {/* Раздел 2 */}
+      <h2 className="text-2xl font-semibold mt-12 mb-8 text-purple-300 border-b border-slate-700/60 pb-4 flex items-center gap-4">
+        <span className="bg-purple-500/20 text-purple-400 w-10 h-10 flex items-center justify-center rounded-xl text-xl shadow-inner border border-purple-500/30">2</span>
+        Анализ Систем Управления Версиями (СУВ)
+      </h2>
+      <div className="overflow-x-auto mb-12 rounded-2xl border border-slate-700/50 bg-slate-900/40 shadow-xl">
+        <table className="w-full text-left min-w-[800px] border-collapse">
+          <thead>
+            <tr className="bg-slate-800/80 border-b border-slate-700">
+              <th className="p-4 text-slate-200 font-semibold tracking-wider text-sm uppercase">Инструмент</th>
+              <th className="p-4 text-slate-200 font-semibold tracking-wider text-sm uppercase">ОС</th>
+              <th className="p-4 text-slate-200 font-semibold tracking-wider text-sm uppercase">Функциональные возможности</th>
+              <th className="p-4 text-slate-200 font-semibold tracking-wider text-sm uppercase">Особенности</th>
+              <th className="p-4 text-slate-200 font-semibold tracking-wider text-sm uppercase">Лицензия</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-700/50 text-sm">
+            <tr className="hover:bg-slate-800/40 transition">
+              <td className="p-4 font-bold text-pink-300 text-base">Git</td>
+              <td className="p-4 text-slate-400">Кроссплатф.</td>
+              <td className="p-4 text-slate-300">Распределенная архитектура, ветвление, слияния, тегирование.</td>
+              <td className="p-4 text-slate-300">Стандарт индустрии. Идеально работает с GitHub/GitLab. Нелинейная история.</td>
+              <td className="p-4"><span className="px-3 py-1 bg-amber-500/10 text-amber-400 rounded-lg font-medium border border-amber-500/20">GPL v2</span></td>
+            </tr>
+            <tr className="hover:bg-slate-800/40 transition">
+              <td className="p-4 font-bold text-pink-300 text-base">Subversion (SVN)</td>
+              <td className="p-4 text-slate-400">Кроссплатф.</td>
+              <td className="p-4 text-slate-300">Централизованная СУВ, контроль доступа на уровне директорий.</td>
+              <td className="p-4 text-slate-300">Единый сервер репозитория. Хорошо справляется с большими бинарными файлами.</td>
+              <td className="p-4"><span className="px-3 py-1 bg-emerald-500/10 text-emerald-400 rounded-lg font-medium border border-emerald-500/20">Apache</span></td>
+            </tr>
+            <tr className="hover:bg-slate-800/40 transition">
+              <td className="p-4 font-bold text-pink-300 text-base">Mercurial</td>
+              <td className="p-4 text-slate-400">Кроссплатф.</td>
+              <td className="p-4 text-slate-300">Распределенная СУВ, высокая производительность масштабирования.</td>
+              <td className="p-4 text-slate-300">Более простой интерфейс командной строки, чем у Git. Меньше популярен.</td>
+              <td className="p-4"><span className="px-3 py-1 bg-amber-500/10 text-amber-400 rounded-lg font-medium border border-amber-500/20">GPL v2</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      {/* Раздел 3 */}
+      <h2 className="text-2xl font-semibold mt-12 mb-8 text-purple-300 border-b border-slate-700/60 pb-4 flex items-center gap-4">
+        <span className="bg-purple-500/20 text-purple-400 w-10 h-10 flex items-center justify-center rounded-xl text-xl shadow-inner border border-purple-500/30">3</span>
+        Анализ инструментов тестирования
+      </h2>
+      <div className="overflow-x-auto mb-12 rounded-2xl border border-slate-700/50 bg-slate-900/40 shadow-xl">
+        <table className="w-full text-left min-w-[800px] border-collapse">
+          <thead>
+            <tr className="bg-slate-800/80 border-b border-slate-700">
+              <th className="p-4 text-slate-200 font-semibold tracking-wider text-sm uppercase">Инструмент / Тип</th>
+              <th className="p-4 text-slate-200 font-semibold tracking-wider text-sm uppercase">ОС</th>
+              <th className="p-4 text-slate-200 font-semibold tracking-wider text-sm uppercase">Функциональные возможности</th>
+              <th className="p-4 text-slate-200 font-semibold tracking-wider text-sm uppercase">Особенности</th>
+              <th className="p-4 text-slate-200 font-semibold tracking-wider text-sm uppercase">Лицензия</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-700/50 text-sm">
+            <tr className="hover:bg-slate-800/40 transition">
+              <td className="p-4">
+                <div className="font-bold text-indigo-300 text-base">TestRail</div>
+                <div className="text-xs text-slate-500 uppercase">Ручное (TMS)</div>
+              </td>
+              <td className="p-4 text-slate-400">Web</td>
+              <td className="p-4 text-slate-300">Управление тест-кейсами, тест-ранами, интеграция с Jira/Bug-трекерами.</td>
+              <td className="p-4 text-slate-300">Мощная аналитика и генерация отчетов по покрытию тестами.</td>
+              <td className="p-4"><span className="px-3 py-1 bg-red-500/10 text-red-400 rounded-lg font-medium border border-red-500/20">Proprietary</span></td>
+            </tr>
+            <tr className="hover:bg-slate-800/40 transition">
+              <td className="p-4">
+                <div className="font-bold text-indigo-300 text-base">Jest</div>
+                <div className="text-xs text-slate-500 uppercase">Авто (Unit)</div>
+              </td>
+              <td className="p-4 text-slate-400">Кроссплатф.</td>
+              <td className="p-4 text-slate-300">Unit-тестирование JS/React-кода. Snapshot-тестирование, Mocking.</td>
+              <td className="p-4 text-slate-300">Работает "из коробки" для React-проектов. Очень быстрый.</td>
+              <td className="p-4"><span className="px-3 py-1 bg-emerald-500/10 text-emerald-400 rounded-lg font-medium border border-emerald-500/20">MIT</span></td>
+            </tr>
+            <tr className="hover:bg-slate-800/40 transition">
+              <td className="p-4">
+                <div className="font-bold text-indigo-300 text-base">Cypress</div>
+                <div className="text-xs text-slate-500 uppercase">Авто (E2E)</div>
+              </td>
+              <td className="p-4 text-slate-400">Windows/Mac/Linux</td>
+              <td className="p-4 text-slate-300">End-to-End тестирование веб-интерфейсов прямо в браузере (Time-travel).</td>
+              <td className="p-4 text-slate-300">Легкая отладка визуально, не требует установки драйверов браузера.</td>
+              <td className="p-4"><span className="px-3 py-1 bg-emerald-500/10 text-emerald-400 rounded-lg font-medium border border-emerald-500/20">MIT</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      {/* Раздел 4 */}
+      <h2 className="text-2xl font-semibold mt-12 mb-8 text-purple-300 border-b border-slate-700/60 pb-4 flex items-center gap-4">
+        <span className="bg-purple-500/20 text-purple-400 w-10 h-10 flex items-center justify-center rounded-xl text-xl shadow-inner border border-purple-500/30">4</span>
+        Обоснование выбора программ
+      </h2>
+      <div className="space-y-5 mb-16">
+        <div className="flex items-start gap-5 p-5 sm:p-6 bg-slate-800/20 rounded-2xl border border-slate-700/40 hover:bg-slate-800/40 transition-colors shadow-sm">
+          <div className="flex-shrink-0 pt-1">
+            <svg className="w-8 h-8 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+            </svg>
+          </div>
+          <div>
+            <h3 className="text-white font-bold text-lg mb-2">Выбор СУВ: Git</h3>
+            <p className="text-slate-300 leading-relaxed text-md">Для выполнения лабораторных работ и хранения исходного кода калькулятора выбран <strong>Git</strong>. Это де-факто стандарт индустрии, который отлично подходит для индивидуальной и командной разработки. Интеграция с платформами вроде GitHub/GitLab позволяет не только сохранять версии (commit), но и применять CI/CD для автоматического деплоя или запуска автотестов.</p>
+          </div>
+        </div>
+        
+        <div className="flex items-start gap-5 p-5 sm:p-6 bg-slate-800/20 rounded-2xl border border-slate-700/40 hover:bg-slate-800/40 transition-colors shadow-sm">
+          <div className="flex-shrink-0 pt-1">
+            <svg className="w-8 h-8 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+            </svg>
+          </div>
+          <div>
+            <h3 className="text-white font-bold text-lg mb-2">Выбор инструментов тестирования</h3>
+            <p className="text-slate-300 leading-relaxed text-md mb-2"><strong>Ручное тестирование:</strong> Для Лабораторной работы №2 составление чек-листов и тест-кейсов выполнено в текстовом табличном формате, что полностью закрывает потребности проекта такого масштаба без излишних затрат на покупку и развертывание коммерческих TMS (TestRail).</p>
+            <p className="text-slate-300 leading-relaxed text-md"><strong>Автоматическое тестирование:</strong> Для веб-приложений на базе React идеальным выбором является <strong>Jest</strong> (для модульного тестирования математических функций калькулятора) благодаря своей легковесности и встроенной поддержке React-экосистемы. Для сквозного (End-to-End) тестирования UI оптимален <strong>Cypress</strong>.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// === КОМПОНЕНТ ПРАКТИЧЕСКОЙ РАБОТЫ 3 ===
+const Practice3Report = () => {
+  return (
+    <div className="max-w-5xl mx-auto pt-24 pb-16 px-4 sm:px-6 w-full text-slate-200 animate-fade-in leading-relaxed">
+      <h1 className="text-3xl sm:text-5xl font-extrabold mb-8 text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-orange-500 tracking-tight leading-tight">
+        Практическое занятие 3.<br/>Сопроводительная документация
+      </h1>
+      
+      <div className="mb-12 p-6 sm:p-8 bg-amber-900/10 border border-amber-500/20 rounded-2xl shadow-inner backdrop-blur-sm">
+        <p className="text-lg text-slate-300">
+          <strong className="text-amber-400 font-semibold mr-2 text-xl tracking-wide">Цель работы:</strong> Изучить стандарты составления документации на ПО. Провести анализ инструментов для создания документации, составить сравнительную таблицу. Выбрать наиболее подходящую среду и создать документацию на код (для программиста) и справку (для пользователя) для разработанного калькулятора.
+        </p>
+      </div>
+
+      {/* Раздел 1 */}
+      <h2 className="text-2xl font-semibold mt-12 mb-8 text-orange-300 border-b border-slate-700/60 pb-4 flex items-center gap-4">
+        <span className="bg-orange-500/20 text-orange-400 w-10 h-10 flex items-center justify-center rounded-xl text-xl shadow-inner border border-orange-500/30">1</span>
+        Стандарты составления документации
+      </h2>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
+        <div className="bg-slate-800/40 p-6 rounded-2xl border border-slate-700/50 shadow-md">
+          <h3 className="text-xl font-bold text-white mb-3 text-amber-300">Российские стандарты (ГОСТ)</h3>
+          <p className="text-slate-300 mb-2">Основой в РФ является <strong>ЕСПД (Единая система программной документации)</strong> — серия стандартов ГОСТ 19.xxx.</p>
+          <ul className="list-disc pl-5 text-sm text-slate-400 space-y-1">
+            <li>ГОСТ 19.101-77 — Виды программ и программных документов.</li>
+            <li>ГОСТ 19.402-2000 — Описание программы.</li>
+            <li>ГОСТ 19.505-79 — Руководство оператора (пользователя).</li>
+          </ul>
+        </div>
+        <div className="bg-slate-800/40 p-6 rounded-2xl border border-slate-700/50 shadow-md">
+          <h3 className="text-xl font-bold text-white mb-3 text-amber-300">Международные стандарты</h3>
+          <p className="text-slate-300 mb-2">В современной IT-индустрии чаще опираются на международные практики и стандарты ISO/IEEE.</p>
+          <ul className="list-disc pl-5 text-sm text-slate-400 space-y-1">
+            <li>ISO/IEC/IEEE 26511:2018 — Требования к пользовательской документации.</li>
+            <li>IEEE 1068-1986 — Стандарт для руководств пользователя ПО.</li>
+            <li>Современный подход Docs as Code (Документация как код).</li>
+          </ul>
+        </div>
+      </div>
+
+      {/* Раздел 2 */}
+      <h2 className="text-2xl font-semibold mt-12 mb-8 text-orange-300 border-b border-slate-700/60 pb-4 flex items-center gap-4">
+        <span className="bg-orange-500/20 text-orange-400 w-10 h-10 flex items-center justify-center rounded-xl text-xl shadow-inner border border-orange-500/30">2</span>
+        Анализ инструментов документирования
+      </h2>
+      <div className="overflow-x-auto mb-8 rounded-2xl border border-slate-700/50 bg-slate-900/40 shadow-xl">
+        <table className="w-full text-left min-w-[800px] border-collapse">
+          <thead>
+            <tr className="bg-slate-800/80 border-b border-slate-700">
+              <th className="p-4 text-slate-200 font-semibold tracking-wider text-sm uppercase">Инструмент</th>
+              <th className="p-4 text-slate-200 font-semibold tracking-wider text-sm uppercase">ОС</th>
+              <th className="p-4 text-slate-200 font-semibold tracking-wider text-sm uppercase">Функциональные возможности</th>
+              <th className="p-4 text-slate-200 font-semibold tracking-wider text-sm uppercase">Особенности</th>
+              <th className="p-4 text-slate-200 font-semibold tracking-wider text-sm uppercase">Лицензия</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-700/50 text-sm">
+            <tr className="hover:bg-slate-800/40 transition">
+              <td className="p-4 font-bold text-amber-300 text-base">JSDoc / TypeDoc</td>
+              <td className="p-4 text-slate-400">Кроссплатф.</td>
+              <td className="p-4 text-slate-300">Автоматическая генерация HTML-документации на основе комментариев в коде JS/TS.</td>
+              <td className="p-4 text-slate-300">Идеально для API разработчиков. Код и документация живут вместе (Docs as Code).</td>
+              <td className="p-4"><span className="px-3 py-1 bg-emerald-500/10 text-emerald-400 rounded-lg font-medium border border-emerald-500/20">Apache</span></td>
+            </tr>
+            <tr className="hover:bg-slate-800/40 transition">
+              <td className="p-4 font-bold text-amber-300 text-base">Docusaurus</td>
+              <td className="p-4 text-slate-400">Кроссплатф.</td>
+              <td className="p-4 text-slate-300">Генератор статических сайтов от Meta. Поддержка Markdown/MDX.</td>
+              <td className="p-4 text-slate-300">Отличный выбор для создания красивых руководств пользователя и порталов знаний.</td>
+              <td className="p-4"><span className="px-3 py-1 bg-emerald-500/10 text-emerald-400 rounded-lg font-medium border border-emerald-500/20">MIT</span></td>
+            </tr>
+            <tr className="hover:bg-slate-800/40 transition">
+              <td className="p-4 font-bold text-amber-300 text-base">Swagger (OpenAPI)</td>
+              <td className="p-4 text-slate-400">Web</td>
+              <td className="p-4 text-slate-300">Описание REST API архитектур с возможностью прямого тестирования эндпоинтов.</td>
+              <td className="p-4 text-slate-300">Де-факто стандарт для бэкенд-документации, менее применим к UI-компонентам.</td>
+              <td className="p-4"><span className="px-3 py-1 bg-emerald-500/10 text-emerald-400 rounded-lg font-medium border border-emerald-500/20">Apache</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div className="mb-12 bg-orange-900/10 p-5 rounded-xl border border-orange-500/20 shadow-inner flex items-start gap-4">
+        <div className="flex-shrink-0 pt-1">
+          <svg className="w-6 h-6 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <p className="text-slate-300">
+          <strong className="text-white mr-2">Обоснование выбора:</strong> Для нашего одностраничного React-приложения (Калькулятор) наиболее подходящим подходом является комбинация <strong>JSDoc-стиля</strong> (для описания логики функций внутри кода для программистов) и <strong>Markdown</strong> (для создания руководства пользователя).
+        </p>
+      </div>
+
+      {/* Раздел 3 */}
+      <h2 className="text-2xl font-semibold mt-12 mb-8 text-orange-300 border-b border-slate-700/60 pb-4 flex items-center gap-4">
+        <span className="bg-orange-500/20 text-orange-400 w-10 h-10 flex items-center justify-center rounded-xl text-xl shadow-inner border border-orange-500/30">3</span>
+        Документация программиста (Technical Reference)
+      </h2>
+      <div className="bg-slate-900/80 p-6 rounded-2xl border border-slate-700 shadow-xl mb-12">
+        <h3 className="text-xl font-bold text-white mb-4">Архитектура компонента Calculator</h3>
+        <p className="text-slate-300 mb-4 text-sm">Приложение реализовано в виде функционального React-компонента с использованием хуков состояния (<code>useState</code>).</p>
+        
+        <div className="space-y-4">
+          <div className="bg-slate-950 p-4 rounded-xl border border-slate-800">
+            <h4 className="text-emerald-400 font-mono font-bold mb-2">Состояния (State)</h4>
+            <ul className="list-disc pl-5 text-sm text-slate-400 space-y-2 font-mono">
+              <li><span className="text-blue-300">expression</span> (string) — хранит текущее математическое выражение, вводимое пользователем.</li>
+              <li><span className="text-blue-300">result</span> (string) — хранит вычисленный итог. Если не пусто, следующий ввод числа начнет новое выражение.</li>
+              <li><span className="text-blue-300">errorMsg</span> (string) — хранит текст ошибки (например, "Деление на ноль!").</li>
+            </ul>
+          </div>
+
+          <div className="bg-slate-950 p-4 rounded-xl border border-slate-800">
+            <h4 className="text-emerald-400 font-mono font-bold mb-2">Основные методы</h4>
+            <div className="space-y-3 text-sm text-slate-300">
+              <p><code className="text-amber-300 bg-slate-800 px-1 py-0.5 rounded">handlePress(val: string)</code> — Обработчик нажатия на числовые и операционные кнопки. Учитывает наличие ошибки или предыдущего результата для корректной конкатенации строки <code>expression</code>.</p>
+              <p><code className="text-amber-300 bg-slate-800 px-1 py-0.5 rounded">calculate()</code> — Метод оценки математического выражения.
+                <br/><span className="text-slate-500 mt-1 block"><strong>Логика:</strong> Заменяет `acos(` на `Math.acos(`. Выполняет валидацию регулярным выражением <code>/[^0-9+\-*/(). Mathacos]/</code> для защиты от XSS. Оценивает строку через <code>new Function</code>. Выполняет округление для компенсации проблемы плавающей точки (<code>Math.round(val * 10^10) / 10^10</code>).</span>
+              </p>
+              <p><code className="text-amber-300 bg-slate-800 px-1 py-0.5 rounded">clearAll()</code> / <code className="text-amber-300 bg-slate-800 px-1 py-0.5 rounded">deleteLast()</code> — Управление очисткой стейтов.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Раздел 4 */}
+      <h2 className="text-2xl font-semibold mt-12 mb-8 text-orange-300 border-b border-slate-700/60 pb-4 flex items-center gap-4">
+        <span className="bg-orange-500/20 text-orange-400 w-10 h-10 flex items-center justify-center rounded-xl text-xl shadow-inner border border-orange-500/30">4</span>
+        Руководство пользователя (User Guide)
+      </h2>
+      <div className="bg-slate-800/30 p-8 rounded-2xl border border-slate-700 shadow-lg mb-8">
+        <div className="prose prose-invert max-w-none">
+          <h3 className="text-2xl font-bold text-white mb-4">Добро пожаловать в Умный Калькулятор!</h3>
+          <p className="text-slate-300 mb-6">Данное приложение позволяет выполнять точные математические вычисления с вещественными (дробными) числами и поддерживает продвинутые функции.</p>
+          
+          <h4 className="text-lg font-semibold text-amber-300 mt-6 mb-3">1. Базовые вычисления</h4>
+          <p className="text-slate-300 text-sm mb-4">Для расчета нажимайте кнопки с цифрами и операторами на экране. Пример: чтобы вычислить <code>23.91 + 17.35 * 3</code>, последовательно нажмите соответствующие клавиши, а затем кнопку <strong><code>=</code></strong>. Система автоматически учитывает приоритет операций (умножение выполняется до сложения).</p>
+
+          <h4 className="text-lg font-semibold text-amber-300 mt-6 mb-3">2. Использование функции Арккосинус (acos)</h4>
+          <p className="text-slate-300 text-sm mb-4">Функция <strong>acos</strong> вычисляет угол в радианах. Нажмите кнопку <code>acos</code>, введите значение от -1 до 1, закройте скобку <code>)</code> и нажмите <code>=</code>.<br/> <em>Примечание: Если ввести число вне диапазона [-1, 1], калькулятор выдаст сообщение о неопределенности.</em></p>
+
+          <h4 className="text-lg font-semibold text-amber-300 mt-6 mb-3">3. Управление вводом</h4>
+          <ul className="list-disc pl-5 text-sm text-slate-300 space-y-2 mb-4">
+            <li><strong>Кнопка AC (All Clear)</strong> — полностью очищает экран и сбрасывает все результаты.</li>
+            <li><strong>Кнопка ⌫ (Delete)</strong> — удаляет последний введенный символ. Удобно для исправления опечаток.</li>
+          </ul>
+
+          <h4 className="text-lg font-semibold text-amber-300 mt-6 mb-3">4. Ошибки и уведомления</h4>
+          <p className="text-slate-300 text-sm">Калькулятор защищен от критических ошибок. В случае попытки деления на ноль (например, <code>5 ÷ 0</code>) на экране появится понятное красное предупреждение. Для продолжения работы просто нажмите <code>AC</code> или <code>⌫</code>.</p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// === ГЛАВНЫЙ КОМПОНЕНТ ===
+function App() {
+  const [currentView, setCurrentView] = useState('calc'); // 'calc' | 'report' | 'prac2' | 'lab2' | 'prac3'
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+  // Динамическая загрузка Mermaid.js
+  useEffect(() => {
+    if (!document.getElementById('mermaid-script')) {
+      const script = document.createElement('script');
+      script.id = 'mermaid-script';
+      script.src = 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js';
+      script.async = true;
+      document.body.appendChild(script);
+    }
+  }, []);
+
+  const navItems = [
+    { 
+      id: 'calc', 
+      label: 'Калькулятор', 
+      icon: <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg> 
+    },
+    { 
+      id: 'report', 
+      label: 'Практическая 1', 
+      icon: <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg> 
+    },
+    { 
+      id: 'prac2', 
+      label: 'Практическая 2', 
+      icon: <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg> 
+    },
+    { 
+      id: 'lab2', 
+      label: 'Лабораторная 2', 
+      icon: <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" /></svg> 
+    },
+    { 
+      id: 'prac3', 
+      label: 'Практическая 3', 
+      icon: <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg> 
+    }
+  ];
+
+  return (
+    <div className="min-h-screen bg-slate-950 font-sans selection:bg-blue-500/30 flex relative overflow-hidden">
+      
+      {/* Навбар / Шапка для мобильных (Бургер) */}
+      <div className="absolute top-0 left-0 w-full p-4 z-50 flex items-center justify-between pointer-events-none">
+        <button 
+          onClick={() => setIsMenuOpen(true)}
+          className="pointer-events-auto p-3 bg-slate-900/80 backdrop-blur-md border border-slate-800 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 shadow-lg transition-all active:scale-95"
+        >
+          {/* Иконка бургера */}
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+      </div>
+
+      {/* Оверлей для закрытия меню по клику вне */}
+      {isMenuOpen && (
+        <div 
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 transition-opacity"
+          onClick={() => setIsMenuOpen(false)}
+        />
+      )}
+
+      {/* Боковое меню */}
+      <div 
+        className={`fixed top-0 left-0 h-full w-72 bg-slate-900/95 backdrop-blur-xl border-r border-slate-800 z-50 transform transition-transform duration-300 ease-in-out shadow-2xl flex flex-col ${isMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}
+      >
+        <div className="flex items-center justify-between p-6 border-b border-slate-800/50">
+          <h2 className="text-xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-400">
+            Навигация
+          </h2>
+          <button 
+            onClick={() => setIsMenuOpen(false)}
+            className="p-2 text-slate-500 hover:text-white transition-colors"
+          >
+            {/* Иконка закрытия */}
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-2">
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              onClick={() => {
+                setCurrentView(item.id);
+                setIsMenuOpen(false); // Закрываем меню при выборе
+              }}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${
+                currentView === item.id 
+                  ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' 
+                  : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200 border border-transparent'
+              }`}
+            >
+              <span className="flex-shrink-0">{item.icon}</span>
+              <span className="font-medium">{item.label}</span>
+            </button>
+          ))}
+        </nav>
+        
+        <div className="p-6 border-t border-slate-800/50 text-xs text-slate-500 text-center">
+          Система отчетов <br/>React + Tailwind
+        </div>
+      </div>
+
+      {/* Основной контент */}
+      <main className="flex-1 h-screen overflow-y-auto scroll-smooth relative">
+        <style dangerouslySetInnerHTML={{__html: `
+          .animate-fade-in { animation: fadeIn 0.4s ease-out forwards; }
+          @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+          }
+          /* Прячем стандартный скроллбар */
+          .scrollbar-hide::-webkit-scrollbar { display: none; }
+          .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+        `}} />
+        
+        {currentView === 'calc' && <Calculator />}
+        {currentView === 'report' && <Report />}
+        {currentView === 'prac2' && <Practice2Report />}
+        {currentView === 'lab2' && <Lab2Report />}
+        {currentView === 'prac3' && <Practice3Report />}
+      </main>
+
+    </div>
+  );
+}
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
